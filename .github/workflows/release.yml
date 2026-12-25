@@ -88,6 +88,7 @@ jobs:
 
   rpm:
     name: RPM (${{ matrix.label }})
+    needs: source-tarball
     runs-on: ${{ matrix.runner }}
     container: ${{ matrix.container }}
     strategy:
@@ -97,24 +98,28 @@ jobs:
           - label: fedora-42-x86_64
             runner: ubuntu-24.04
             container: fedora:42
-            setup: dnf install -y git rpm-build cmake ninja-build gcc-c++ pkgconf-pkg-config qt6-qtbase-devel mpv-devel libX11-devel zlib-devel desktop-file-utils libappstream-glib
+            setup: dnf install -y rpm-build cmake ninja-build gcc-c++ pkgconf-pkg-config qt6-qtbase-devel mpv-devel libX11-devel zlib-devel desktop-file-utils libappstream-glib
           - label: fedora-42-aarch64
             runner: ubuntu-24.04-arm
             container: fedora:42
-            setup: dnf install -y git rpm-build cmake ninja-build gcc-c++ pkgconf-pkg-config qt6-qtbase-devel mpv-devel libX11-devel zlib-devel desktop-file-utils libappstream-glib
+            setup: dnf install -y rpm-build cmake ninja-build gcc-c++ pkgconf-pkg-config qt6-qtbase-devel mpv-devel libX11-devel zlib-devel desktop-file-utils libappstream-glib
           - label: opensuse-tumbleweed-x86_64
             runner: ubuntu-24.04
             container: opensuse/tumbleweed
-            setup: zypper --non-interactive install git rpm-build cmake ninja gcc-c++ pkg-config qt6-base-devel mpv-devel libX11-devel zlib-devel desktop-file-utils appstream-glib
+            setup: zypper --non-interactive install rpm-build cmake ninja gcc-c++ pkg-config qt6-base-devel mpv-devel libX11-devel zlib-devel desktop-file-utils appstream-glib
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: source-tarball
+          path: src-tarball
       - name: Install build deps
         run: ${{ matrix.setup }}
       - name: Build RPM
         run: |
           VER="${GITHUB_REF_NAME#v}"
           mkdir -p ~/rpmbuild/{SOURCES,SPECS}
-          git archive --format=tar.gz --prefix="pet-player-${VER}/" -o "$HOME/rpmbuild/SOURCES/pet-player-${VER}.tar.gz" HEAD
+          cp "src-tarball/pet-player-${VER}.tar.gz" "$HOME/rpmbuild/SOURCES/pet-player-${VER}.tar.gz"
           sed "s/^Version:.*/Version:        ${VER}/" packaging/rpm/pet-player.spec > ~/rpmbuild/SPECS/pet-player.spec
           rpmbuild -bb ~/rpmbuild/SPECS/pet-player.spec
           mkdir -p out
