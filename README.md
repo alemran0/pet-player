@@ -26,6 +26,25 @@ A fast, lightweight, native Linux media player built with **C++20**, **Qt 6**, a
 
 ## Installing
 
+### One-line Universal Installer (Recommended)
+Automatically detects your distro and CPU architecture, downloads the matching release package (`.deb`, `.rpm`, or universal AppImage fallback), and verifies its SHA-256 checksum:
+```bash
+curl -fsSL https://raw.githubusercontent.com/alemran0/pet-player/main/install.sh | bash
+```
+
+Options:
+```bash
+# Force user-local AppImage install to ~/.local/bin (no sudo required)
+curl -fsSL https://raw.githubusercontent.com/alemran0/pet-player/main/install.sh | bash -s -- --appimage
+
+# Uninstall
+curl -fsSL https://raw.githubusercontent.com/alemran0/pet-player/main/install.sh | bash -s -- --uninstall
+
+# Or download and inspect first
+curl -fsSL https://raw.githubusercontent.com/alemran0/pet-player/main/install.sh -o install.sh
+less install.sh && bash install.sh
+```
+
 ### Universal — AppImage
 Download `Pet_Player-<version>-x86_64.AppImage` (or `aarch64`) from [GitHub Releases](https://github.com/alemran0/pet-player/releases):
 ```bash
