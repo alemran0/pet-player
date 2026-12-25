@@ -19,7 +19,7 @@ jobs:
             setup: |
               export DEBIAN_FRONTEND=noninteractive
               apt-get update
-              apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config qt6-base-dev libgl-dev libmpv-dev libx11-dev zlib1g-dev desktop-file-utils appstream ca-certificates
+              apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config qt6-base-dev libgl-dev libmpv-dev libx11-dev zlib1g-dev desktop-file-utils appstream ca-certificates python3
           - name: Ubuntu 24.04
             container: ubuntu:24.04
             setup: |
