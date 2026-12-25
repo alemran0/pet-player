@@ -40,7 +40,7 @@ equalizer, A-B repeat, frame stepping, 3D/VR modes, and subtitle tools.
 %autosetup
 
 %build
-%cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+%cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 %cmake_build
 
 %install
