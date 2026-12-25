@@ -97,15 +97,15 @@ jobs:
           - label: fedora-42-x86_64
             runner: ubuntu-24.04
             container: fedora:42
-            setup: dnf install -y rpm-build cmake ninja-build gcc-c++ pkgconf-pkg-config qt6-qtbase-devel mpv-devel libX11-devel zlib-devel desktop-file-utils libappstream-glib
+            setup: dnf install -y git rpm-build cmake ninja-build gcc-c++ pkgconf-pkg-config qt6-qtbase-devel mpv-devel libX11-devel zlib-devel desktop-file-utils libappstream-glib
           - label: fedora-42-aarch64
             runner: ubuntu-24.04-arm
             container: fedora:42
-            setup: dnf install -y rpm-build cmake ninja-build gcc-c++ pkgconf-pkg-config qt6-qtbase-devel mpv-devel libX11-devel zlib-devel desktop-file-utils libappstream-glib
+            setup: dnf install -y git rpm-build cmake ninja-build gcc-c++ pkgconf-pkg-config qt6-qtbase-devel mpv-devel libX11-devel zlib-devel desktop-file-utils libappstream-glib
           - label: opensuse-tumbleweed-x86_64
             runner: ubuntu-24.04
             container: opensuse/tumbleweed
-            setup: zypper --non-interactive install rpm-build cmake ninja gcc-c++ pkg-config qt6-base-devel mpv-devel libX11-devel zlib-devel desktop-file-utils appstream-glib
+            setup: zypper --non-interactive install git rpm-build cmake ninja gcc-c++ pkg-config qt6-base-devel mpv-devel libX11-devel zlib-devel desktop-file-utils appstream-glib
     steps:
       - uses: actions/checkout@v4
       - name: Install build deps
@@ -118,10 +118,13 @@ jobs:
           sed "s/^Version:.*/Version:        ${VER}/" packaging/rpm/pet-player.spec > ~/rpmbuild/SPECS/pet-player.spec
           rpmbuild -bb ~/rpmbuild/SPECS/pet-player.spec
           mkdir -p out
-          cp ~/rpmbuild/RPMS/*/*.rpm out/
-          for f in out/*.rpm; do
-            mv "$f" "out/pet-player-${VER}-${{ matrix.label }}.rpm"
+          for f in ~/rpmbuild/RPMS/*/*.rpm; do
+            case "$f" in
+              *debuginfo*|*debugsource*) continue ;;
+            esac
+            cp "$f" "out/pet-player-${VER}-${{ matrix.label }}.rpm"
           done
+          ls -lh out/
       - uses: actions/upload-artifact@v4
         with:
           name: rpm-${{ matrix.label }}
