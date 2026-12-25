@@ -2,7 +2,7 @@ Source: pet-player
 Section: video
 Priority: optional
 Maintainer: alemran0 <alemran0@users.noreply.github.com>
-Build-Depends: debhelper-compat (= 13), cmake (>= 3.20), ninja-build, pkgconf | pkg-config, qt6-base-dev, libmpv-dev, libx11-dev, zlib1g-dev
+Build-Depends: debhelper-compat (= 13), cmake (>= 3.20), ninja-build, pkgconf | pkg-config, qt6-base-dev, libgl-dev, libmpv-dev, libx11-dev, zlib1g-dev
 Standards-Version: 4.7.0
 Homepage: https://github.com/alemran0/pet-player
 Vcs-Git: https://github.com/alemran0/pet-player.git

@@ -19,19 +19,19 @@ jobs:
             setup: |
               export DEBIAN_FRONTEND=noninteractive
               apt-get update
-              apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config qt6-base-dev libmpv-dev libx11-dev zlib1g-dev desktop-file-utils appstream ca-certificates
+              apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config qt6-base-dev libgl-dev libmpv-dev libx11-dev zlib1g-dev desktop-file-utils appstream ca-certificates
           - name: Ubuntu 24.04
             container: ubuntu:24.04
             setup: |
               export DEBIAN_FRONTEND=noninteractive
               apt-get update
-              apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config qt6-base-dev libmpv-dev libx11-dev zlib1g-dev desktop-file-utils appstream ca-certificates
+              apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config qt6-base-dev libgl-dev libmpv-dev libx11-dev zlib1g-dev desktop-file-utils appstream ca-certificates
           - name: Debian 13 (trixie)
             container: debian:trixie
             setup: |
               export DEBIAN_FRONTEND=noninteractive
               apt-get update
-              apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config qt6-base-dev libmpv-dev libx11-dev zlib1g-dev desktop-file-utils appstream ca-certificates
+              apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config qt6-base-dev libgl-dev libmpv-dev libx11-dev zlib1g-dev desktop-file-utils appstream ca-certificates
           - name: Fedora 42
             container: fedora:42
             setup: |
@@ -56,7 +56,7 @@ jobs:
         run: ctest --test-dir build --output-on-failure
 
       - name: Run M3U smoke test
-        run: PET_PLAYER_BIN="$PWD/build/pet-player" python3 -m unittest tests/test_m3u_playlist.py -v
+        run: QT_QPA_PLATFORM=offscreen PET_PLAYER_BIN="$PWD/build/pet-player" python3 -m unittest tests/test_m3u_playlist.py -v
 
       - name: Validate desktop & AppStream metadata
         run: |

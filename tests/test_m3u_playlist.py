@@ -38,7 +38,9 @@ music/song.mp3
         binary = next((p for p in candidates if p and os.path.exists(p)), "")
         if not binary:
             self.skipTest("pet-player binary not built yet; set PET_PLAYER_BIN")
-        res = subprocess.run([binary, "--help"], capture_output=True, text=True)
+        env = os.environ.copy()
+        env.setdefault("QT_QPA_PLATFORM", "offscreen")
+        res = subprocess.run([binary, "--help"], capture_output=True, text=True, env=env)
         self.assertEqual(res.returncode, 0)
         self.assertIn("Pet Player", res.stdout)
 

@@ -12,6 +12,17 @@ int main(int argc, char *argv[]) {
     // Ensure C locale for libmpv
     std::setlocale(LC_NUMERIC, "C");
 
+    // Allow --help / --version to work cleanly in headless terminals without a display server
+    if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) {
+        for (int i = 1; i < argc; ++i) {
+            const QByteArray arg(argv[i]);
+            if (arg == "-h" || arg == "--help" || arg == "-v" || arg == "--version") {
+                qputenv("QT_QPA_PLATFORM", "offscreen");
+                break;
+            }
+        }
+    }
+
     // Auto-configure xcb on Wayland sessions for libmpv X11 embedding (wid) if not explicitly overridden
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM") && !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")) {
         qputenv("QT_QPA_PLATFORM", "xcb");

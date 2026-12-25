@@ -56,7 +56,7 @@ jobs:
         run: |
           export DEBIAN_FRONTEND=noninteractive
           apt-get update
-          apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config qt6-base-dev libmpv-dev libx11-dev zlib1g-dev dpkg-dev
+          apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config qt6-base-dev libgl-dev libmpv-dev libx11-dev zlib1g-dev dpkg-dev
       - name: Build & package .deb
         run: |
           VER="${GITHUB_REF_NAME#v}"
@@ -143,7 +143,7 @@ jobs:
       - name: Install build deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config qt6-base-dev qt6-base-dev-tools libmpv-dev libx11-dev zlib1g-dev libfuse2 file curl
+          sudo apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config qt6-base-dev qt6-base-dev-tools libgl-dev libmpv-dev libx11-dev zlib1g-dev libfuse2 file curl
       - name: Build AppImage
         env:
           VERSION: ${{ github.ref_name }}
@@ -160,7 +160,7 @@ jobs:
       - name: Install build deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config qt6-base-dev libmpv-dev libx11-dev zlib1g-dev
+          sudo apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config qt6-base-dev libgl-dev libmpv-dev libx11-dev zlib1g-dev
       - name: Build portable tarball
         run: |
           VER="${GITHUB_REF_NAME#v}"
