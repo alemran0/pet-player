@@ -8,16 +8,17 @@ URL:            https://github.com/alemran0/pet-player
 Source0:        https://github.com/alemran0/pet-player/archive/v%{version}/%{name}-%{version}.tar.gz
 
 BuildRequires:  cmake >= 3.20
-BuildRequires:  ninja-build
 BuildRequires:  gcc-c++
 BuildRequires:  pkgconfig(mpv)
 BuildRequires:  pkgconfig(x11)
 BuildRequires:  pkgconfig(zlib)
 BuildRequires:  desktop-file-utils
 %if 0%{?suse_version}
+BuildRequires:  ninja
 BuildRequires:  qt6-base-devel
 BuildRequires:  appstream-glib
 %else
+BuildRequires:  ninja-build
 BuildRequires:  cmake(Qt6Core)
 BuildRequires:  cmake(Qt6Gui)
 BuildRequires:  cmake(Qt6Widgets)
