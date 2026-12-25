@@ -121,7 +121,7 @@ jobs:
           mkdir -p ~/rpmbuild/{SOURCES,SPECS}
           cp "src-tarball/pet-player-${VER}.tar.gz" "$HOME/rpmbuild/SOURCES/pet-player-${VER}.tar.gz"
           sed "s/^Version:.*/Version:        ${VER}/" packaging/rpm/pet-player.spec > ~/rpmbuild/SPECS/pet-player.spec
-          rpmbuild -bb ~/rpmbuild/SPECS/pet-player.spec
+          rpmbuild --define "_topdir $HOME/rpmbuild" -bb ~/rpmbuild/SPECS/pet-player.spec
           mkdir -p out
           for f in ~/rpmbuild/RPMS/*/*.rpm; do
             case "$f" in
