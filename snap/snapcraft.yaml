@@ -1,0 +1,54 @@
+name: pet-player
+base: core24
+version: '1.0.0'
+summary: Native Linux media player built with C++20, Qt 6, and libmpv
+description: |
+  Pet Player is a fast, lightweight, custom-chromed Linux media player powered
+  by libmpv and Qt 6. Features natural-order folder auto-play, dual-action
+  Previous/Next controls, multi-album M3U/IPTV playlists, 10-band equalizer,
+  A-B repeat, frame stepping, stereoscopic 3D/VR modes, and subtitle tools.
+
+grade: stable
+confinement: strict
+license: GPL-3.0-or-later
+
+platforms:
+  amd64:
+  arm64:
+
+apps:
+  pet-player:
+    command: usr/bin/pet-player
+    extensions: [kde-neon-6]
+    common-id: io.github.alemran0.PetPlayer
+    desktop: usr/share/applications/io.github.alemran0.PetPlayer.desktop
+    plugs:
+      - audio-playback
+      - desktop
+      - desktop-legacy
+      - home
+      - network
+      - opengl
+      - removable-media
+      - wayland
+      - x11
+
+parts:
+  pet-player:
+    plugin: cmake
+    source: .
+    cmake-generator: Ninja
+    cmake-parameters:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DCMAKE_INSTALL_PREFIX=/usr
+      - -DBUILD_TESTING=OFF
+    build-packages:
+      - g++
+      - pkg-config
+      - libmpv-dev
+      - libx11-dev
+      - zlib1g-dev
+    stage-packages:
+      - libmpv2
+      - libx11-6
+      - zlib1g

@@ -1,0 +1,195 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  source-tarball:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build source tarball
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          git archive --format=tar.gz --prefix="pet-player-${VER}/" -o "pet-player-${VER}.tar.gz" HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-tarball
+          path: "pet-player-*.tar.gz"
+
+  deb:
+    name: DEB (${{ matrix.label }})
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: ubuntu-22.04-amd64
+            runner: ubuntu-24.04
+            container: ubuntu:22.04
+            arch: amd64
+            qt_dep: libqt6widgets6, libqt6gui6, libqt6network6, libqt6core6, zlib1g
+          - label: ubuntu-24.04-amd64
+            runner: ubuntu-24.04
+            container: ubuntu:24.04
+            arch: amd64
+            qt_dep: libqt6widgets6t64 | libqt6widgets6, libqt6gui6t64 | libqt6gui6, libqt6network6t64 | libqt6network6, libqt6core6t64 | libqt6core6, zlib1g
+          - label: debian-13-amd64
+            runner: ubuntu-24.04
+            container: debian:trixie
+            arch: amd64
+            qt_dep: libqt6widgets6t64 | libqt6widgets6, libqt6gui6t64 | libqt6gui6, libqt6network6t64 | libqt6network6, libqt6core6t64 | libqt6core6, zlib1g
+          - label: ubuntu-24.04-arm64
+            runner: ubuntu-24.04-arm
+            container: ubuntu:24.04
+            arch: arm64
+            qt_dep: libqt6widgets6t64 | libqt6widgets6, libqt6gui6t64 | libqt6gui6, libqt6network6t64 | libqt6network6, libqt6core6t64 | libqt6core6, zlib1g
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build deps
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config qt6-base-dev libmpv-dev libx11-dev zlib1g-dev dpkg-dev
+      - name: Build & package .deb
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+          cmake --build build --parallel
+          DESTDIR="$PWD/deb_root" cmake --install build --prefix /usr
+          mkdir -p deb_root/DEBIAN
+          cat > deb_root/DEBIAN/control <<EOF
+          Package: pet-player
+          Version: ${VER}
+          Section: video
+          Priority: optional
+          Architecture: ${{ matrix.arch }}
+          Maintainer: alemran0 <alemran0@users.noreply.github.com>
+          Depends: libmpv2 | libmpv1, ${{ matrix.qt_dep }}
+          Recommends: ffmpeg, yt-dlp
+          Homepage: https://github.com/alemran0/pet-player
+          Description: Native Linux media player built with C++20, Qt 6, and libmpv
+           Lightweight custom-chromed media player with hardware decoding,
+           natural-order folder auto-play, playlists, IPTV M3U support, and subtitles.
+          EOF
+          cp packaging/debian/postinst packaging/debian/postrm deb_root/DEBIAN/
+          chmod 755 deb_root/DEBIAN/postinst deb_root/DEBIAN/postrm
+          dpkg-deb --root-owner-group --build deb_root "pet-player_${VER}_${{ matrix.label }}.deb"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb-${{ matrix.label }}
+          path: "pet-player_*.deb"
+
+  rpm:
+    name: RPM (${{ matrix.label }})
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: fedora-42-x86_64
+            runner: ubuntu-24.04
+            container: fedora:42
+            setup: dnf install -y rpm-build cmake ninja-build gcc-c++ pkgconf-pkg-config qt6-qtbase-devel mpv-devel libX11-devel zlib-devel desktop-file-utils libappstream-glib
+          - label: fedora-42-aarch64
+            runner: ubuntu-24.04-arm
+            container: fedora:42
+            setup: dnf install -y rpm-build cmake ninja-build gcc-c++ pkgconf-pkg-config qt6-qtbase-devel mpv-devel libX11-devel zlib-devel desktop-file-utils libappstream-glib
+          - label: opensuse-tumbleweed-x86_64
+            runner: ubuntu-24.04
+            container: opensuse/tumbleweed
+            setup: zypper --non-interactive install rpm-build cmake ninja gcc-c++ pkg-config qt6-base-devel mpv-devel libX11-devel zlib-devel desktop-file-utils appstream-glib
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build deps
+        run: ${{ matrix.setup }}
+      - name: Build RPM
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          mkdir -p ~/rpmbuild/{SOURCES,SPECS}
+          git archive --format=tar.gz --prefix="pet-player-${VER}/" -o "$HOME/rpmbuild/SOURCES/pet-player-${VER}.tar.gz" HEAD
+          sed "s/^Version:.*/Version:        ${VER}/" packaging/rpm/pet-player.spec > ~/rpmbuild/SPECS/pet-player.spec
+          rpmbuild -bb ~/rpmbuild/SPECS/pet-player.spec
+          mkdir -p out
+          cp ~/rpmbuild/RPMS/*/*.rpm out/
+          for f in out/*.rpm; do
+            mv "$f" "out/pet-player-${VER}-${{ matrix.label }}.rpm"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rpm-${{ matrix.label }}
+          path: "out/*.rpm"
+
+  appimage:
+    name: AppImage (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+          - arch: aarch64
+            runner: ubuntu-22.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config qt6-base-dev qt6-base-dev-tools libmpv-dev libx11-dev zlib1g-dev libfuse2 file curl
+      - name: Build AppImage
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: bash packaging/appimage/build-appimage.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appimage-${{ matrix.arch }}
+          path: "*.AppImage"
+
+  portable-tarball:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config qt6-base-dev libmpv-dev libx11-dev zlib1g-dev
+      - name: Build portable tarball
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+          cmake --build build --parallel
+          DESTDIR="$PWD/stage" cmake --install build --prefix ""
+          tar -C stage -czf "pet-player-${VER}-linux-x86_64.tar.gz" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portable-tarball
+          path: "pet-player-*-linux-x86_64.tar.gz"
+
+  publish:
+    needs: [source-tarball, deb, rpm, appimage, portable-tarball]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: ${{ contains(github.ref_name, '-rc') || contains(github.ref_name, '-alpha') || contains(github.ref_name, '-beta') }}
+          generate_release_notes: true
+          files: dist/*

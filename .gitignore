@@ -1,0 +1,45 @@
+# Build artifacts
+build/
+build-*/
+AppDir/
+.appimage-tools/
+dist/
+bin/
+*.o
+moc_*.cpp
+*.d
+a.out
+
+# Packaging staging & outputs
+pkg_deb/usr/
+*.deb
+!packaging/debian/control.deb
+*.rpm
+*.AppImage
+*.tar.gz
+*.zst
+*.flatpak
+*.snap
+
+# Python cache & virtual environment
+__pycache__/
+*.pyc
+.venv/
+
+# Legacy prototype & local agent/internal docs (kept locally, excluded from public repo)
+potplayer/
+potplayer.sh
+potplayer.desktop
+pkg_deb/
+POTPLAYER_LINUX_MPV_MASTER_REPORT.md
+POTPLAYER_WINDOWS_SHORTCUTS.md
+GEMINI.md
+AUDIT_REPORT.md
+resources/icons/potplayer.png
+
+# IDE & scratch files
+.vscode/
+.idea/
+*.pbf
+/tmp/petplayer*
+/tmp/potplayer*

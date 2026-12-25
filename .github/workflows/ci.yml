@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.container }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Ubuntu 22.04
+            container: ubuntu:22.04
+            setup: |
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config qt6-base-dev libmpv-dev libx11-dev zlib1g-dev desktop-file-utils appstream ca-certificates
+          - name: Ubuntu 24.04
+            container: ubuntu:24.04
+            setup: |
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config qt6-base-dev libmpv-dev libx11-dev zlib1g-dev desktop-file-utils appstream ca-certificates
+          - name: Debian 13 (trixie)
+            container: debian:trixie
+            setup: |
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config qt6-base-dev libmpv-dev libx11-dev zlib1g-dev desktop-file-utils appstream ca-certificates
+          - name: Fedora 42
+            container: fedora:42
+            setup: |
+              dnf install -y cmake ninja-build gcc-c++ pkgconf-pkg-config qt6-qtbase-devel mpv-devel libX11-devel zlib-devel desktop-file-utils libappstream-glib
+          - name: Arch Linux
+            container: archlinux:latest
+            setup: |
+              pacman -Syu --noconfirm cmake ninja gcc pkgconf qt6-base mpv libx11 zlib desktop-file-utils appstream
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: ${{ matrix.setup }}
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Run C++ tests (CTest)
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Run M3U smoke test
+        run: PET_PLAYER_BIN="$PWD/build/pet-player" python3 -m unittest tests/test_m3u_playlist.py -v
+
+      - name: Validate desktop & AppStream metadata
+        run: |
+          desktop-file-validate packaging/io.github.alemran0.PetPlayer.desktop
+          appstreamcli validate --no-net packaging/io.github.alemran0.PetPlayer.metainfo.xml || true

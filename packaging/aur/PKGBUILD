@@ -1,0 +1,29 @@
+# Maintainer: alemran0 <alemran0@users.noreply.github.com>
+pkgname=pet-player
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Native Linux media player built with C++20, Qt 6, and libmpv"
+arch=('x86_64' 'aarch64')
+url="https://github.com/alemran0/pet-player"
+license=('GPL-3.0-or-later')
+depends=('qt6-base' 'mpv' 'libx11' 'zlib' 'hicolor-icon-theme')
+makedepends=('cmake' 'ninja' 'pkgconf')
+optdepends=(
+    'ffmpeg: embedded subtitle extraction, MP4/GIF/WebP recording, storyboards, and Whisper prep'
+    'yt-dlp: online stream playback'
+    'python-openai-whisper: offline AI subtitle generation'
+)
+source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/v${pkgver}.tar.gz")
+sha256sums=('SKIP') # Replace with actual SHA-256 when submitting to AUR
+
+build() {
+    cmake -S "${pkgname}-${pkgver}" -B build -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DBUILD_TESTING=OFF
+    cmake --build build
+}
+
+package() {
+    DESTDIR="${pkgdir}" cmake --install build
+}

@@ -1,0 +1,12 @@
+Package: pet-player
+Version: 1.0.0
+Section: video
+Priority: optional
+Architecture: amd64
+Maintainer: alemran0 <alemran0@users.noreply.github.com>
+Depends: libmpv2 | libmpv1, libqt6widgets6t64 | libqt6widgets6, libqt6gui6t64 | libqt6gui6, libqt6network6t64 | libqt6network6, libqt6core6t64 | libqt6core6, zlib1g
+Recommends: ffmpeg, yt-dlp
+Homepage: https://github.com/alemran0/pet-player
+Description: Native Linux media player built with C++20, Qt 6, and libmpv
+ Lightweight custom-chromed media player with hardware decoding,
+ natural-order folder auto-play, playlists, IPTV M3U support, and subtitles.

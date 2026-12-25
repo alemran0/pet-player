@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.alemran0.PetPlayer</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Pet Player</name>
+  <summary>Native Linux media player built with C++20, Qt 6, and libmpv</summary>
+  <developer id="io.github.alemran0">
+    <name>alemran0</name>
+  </developer>
+  <description>
+    <p>
+      Pet Player is a fast, lightweight, custom-chromed Linux media player powered by libmpv and Qt 6.
+      It combines responsive local and network playback with power-user controls, hardware decoding,
+      playlists, online subtitle search, and customizable folder auto-play.
+    </p>
+    <ul>
+      <li>Frameless dark UI with crisp vector controls, seekbar markers, and Tab info HUD</li>
+      <li>Automatic natural-order playback of the next video in a folder with customizable sorting and looping</li>
+      <li>Dual-action bottom navigation buttons: left-click to skip 10 seconds, right-click for previous or next video</li>
+      <li>10-band equalizer, A-B repeat, frame stepping, stereoscopic 3D and 360° VR view modes</li>
+      <li>Multi-album playlist window (F8) with M3U/M3U8 IPTV support and offline channel checking</li>
+      <li>Online subtitle fetching (SubDL, Wyzie, YTS, Shooter), subtitle editor, and optional Whisper transcription</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.alemran0.PetPlayer.desktop</launchable>
+  <url type="homepage">https://github.com/alemran0/pet-player</url>
+  <url type="bugtracker">https://github.com/alemran0/pet-player/issues</url>
+  <url type="vcs-browser">https://github.com/alemran0/pet-player</url>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Video</category>
+    <category>Player</category>
+  </categories>
+  <keywords>
+    <keyword>video</keyword>
+    <keyword>media</keyword>
+    <keyword>player</keyword>
+    <keyword>mpv</keyword>
+    <keyword>iptv</keyword>
+    <keyword>subtitles</keyword>
+  </keywords>
+  <provides>
+    <binary>pet-player</binary>
+  </provides>
+  <requires>
+    <display_length compare="ge">320</display_length>
+  </requires>
+  <recommends>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </recommends>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0" date="2026-12-25">
+      <description>
+        <p>Initial public release of Pet Player for Linux.</p>
+        <ul>
+          <li>Portable CMake build system and multi-distro packaging manifests</li>
+          <li>Customizable folder auto-play (natural order, reverse, modified date, file size, loop)</li>
+          <li>Dual-action bottom Previous/Next controls with right-click isolation</li>
+          <li>Vector control-bar icons and non-wrapping monospace time display</li>
+        </ul>
+      </description>
+    </release>
+  </releases>
+</component>

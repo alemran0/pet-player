@@ -1,0 +1,18 @@
+Source: pet-player
+Section: video
+Priority: optional
+Maintainer: alemran0 <alemran0@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), cmake (>= 3.20), ninja-build, pkgconf | pkg-config, qt6-base-dev, libmpv-dev, libx11-dev, zlib1g-dev
+Standards-Version: 4.7.0
+Homepage: https://github.com/alemran0/pet-player
+Vcs-Git: https://github.com/alemran0/pet-player.git
+Vcs-Browser: https://github.com/alemran0/pet-player
+
+Package: pet-player
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Recommends: ffmpeg, yt-dlp
+Description: Native Linux media player built with C++20, Qt 6, and libmpv
+ Pet Player is a fast, lightweight, custom-chromed Linux media player powered
+ by libmpv and Qt 6. Includes natural-order folder auto-play, playlists,
+ IPTV M3U support, online subtitle search, 10-band EQ, 3D/VR modes, and more.
