@@ -1,5 +1,5 @@
 Name:           pet-player
-Version:        1.0.0
+Version:        1.0.1
 Release:        1%{?dist}
 Summary:        Native Linux media player built with C++20, Qt 6, and libmpv
 
@@ -59,5 +59,8 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.alemran0.Pe
 %{_datadir}/icons/hicolor/*/apps/io.github.alemran0.PetPlayer.png
 
 %changelog
+* Fri Jan 01 2027 alemran0 <alemran0@users.noreply.github.com> - 1.0.1-1
+- Fix SubDL, Wyzie, and YTS online subtitle search and surface provider errors.
+
 * Fri Dec 25 2026 alemran0 <alemran0@users.noreply.github.com> - 1.0.0-1
 - Initial public release of Pet Player.

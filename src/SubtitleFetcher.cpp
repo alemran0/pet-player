@@ -104,6 +104,11 @@ void SubtitleFetcher::cancel() {
     ++m_runId;
     m_pendingRequests = 0;
     m_results.clear();
+    m_warnings.clear();
+    m_wyzieNeedsResolve = false;
+    m_wyzieStarted = false;
+    m_wyzieApiKey.clear();
+    m_lang.clear();
     const auto replies = m_activeReplies;
     m_activeReplies.clear();
     for (const auto &r : replies) {
@@ -140,7 +145,7 @@ bool SubtitleFetcher::isAllowedUrl(const QString &url) {
     static const QStringList kAllowed = {
         "yts-subs.com", "yifysubtitles.org", "yts.mx",
         "subdl.com", "dl.subdl.com", "api.subdl.com",
-        "sub.wyzie.io", "wyzie.io",
+        "sub.wyzie.io", "wyzie.io", "sub.wyzie.ru", "wyzie.ru",
         "shooter.cn", "www.shooter.cn"
     };
     for (const QString &d : kAllowed) {
@@ -169,8 +174,10 @@ QString SubtitleFetcher::cleanTitle(const QString &text) {
     name.replace(kSep, " ");
     static const QStringList kTags = {
         R"(\b720p\b)", R"(\b1080p\b)", R"(\b2160p\b)", R"(\b4k\b)", R"(\bbluray\b)", R"(\bbrrip\b)",
-        R"(\bweb-dl\b)", R"(\bwebrip\b)", R"(\bx264\b)", R"(\bx265\b)", R"(\bh264\b)", R"(\bhevc\b)",
-        R"(\bmkvcage\b)", R"(\brarbg\b)", R"(\byts\b)", R"(\byify\b)"
+        R"(\bweb-dl\b)", R"(\bwebdl\b)", R"(\bwebrip\b)", R"(\bx264\b)", R"(\bx265\b)", R"(\bh264\b)",
+        R"(\bh265\b)", R"(\bhevc\b)", R"(\bav1\b)", R"(\b10bit\b)", R"(\bhdr10?\b)", R"(\bdv\b)",
+        R"(\bremastered\b)", R"(\bextended\b)", R"(\bmkvcage\b)", R"(\brarbg\b)", R"(\byts\b)",
+        R"(\byify\b)", R"(\baac\b)", R"(\bdts\b)", R"(\batmos\b)", R"(\bddp5\b)"
     };
     for (const QString &tag : kTags) {
         QRegularExpression re(tag, QRegularExpression::CaseInsensitiveOption);
@@ -179,7 +186,86 @@ QString SubtitleFetcher::cleanTitle(const QString &text) {
             name = name.left(m.capturedStart());
         }
     }
+    static const QRegularExpression kSpaces(R"(\s+)");
+    name.replace(kSpaces, " ");
+    while (name.endsWith('-') || name.endsWith(' ')) {
+        name.chop(1);
+    }
     return name.trimmed();
+}
+
+QString SubtitleFetcher::stripYear(const QString &text, QString *yearOut) {
+    if (yearOut) yearOut->clear();
+    QString trimmed = text.trimmed();
+    static const QRegularExpression kYear(R"((?:^|\s)((?:19|20)\d{2})(?:\s|$))");
+    auto it = kYear.globalMatch(trimmed);
+    QRegularExpressionMatch lastMatch;
+    while (it.hasNext()) {
+        lastMatch = it.next();
+    }
+    if (!lastMatch.hasMatch()) return trimmed;
+    const QString year = lastMatch.captured(1);
+    QString without = trimmed;
+    without.remove(lastMatch.capturedStart(1), year.size());
+    static const QRegularExpression kSpaces(R"(\s+)");
+    without.replace(kSpaces, " ");
+    without = without.trimmed();
+    // Preserve year-only titles such as "1917"
+    if (without.isEmpty()) return trimmed;
+    const int y = year.toInt();
+    if (yearOut && y >= 1900 && y <= 2030) *yearOut = year;
+    return without;
+}
+
+QString SubtitleFetcher::extractImdbId(const QString &text) {
+    static const QRegularExpression kImdb(R"(\b(tt\d{7,8})\b)");
+    const auto m = kImdb.match(text);
+    return m.hasMatch() ? m.captured(1) : QString();
+}
+
+QString SubtitleFetcher::pickBestYtsMoviePath(const QString &searchHtml, const QString &preferredTitle) {
+    const QString target = stripYear(cleanTitle(preferredTitle)).toLower();
+    static const QRegularExpression kBlock(R"(<div class=[\"']media-body[\"'][^>]*>(.*?)</div>)",
+                                           QRegularExpression::DotMatchesEverythingOption);
+    static const QRegularExpression kHref(R"(href=[\"'](/movie-imdb/tt\d+)[\"'])");
+    static const QRegularExpression kH3(R"(<h3[^>]*>(.*?)</h3>)",
+                                        QRegularExpression::DotMatchesEverythingOption);
+
+    QString firstMatch;
+    auto it = kBlock.globalMatch(searchHtml);
+    while (it.hasNext()) {
+        const QString block = it.next().captured(1);
+        const auto hm = kHref.match(block);
+        if (!hm.hasMatch()) continue;
+        const QString path = hm.captured(1);
+        if (firstMatch.isEmpty()) firstMatch = path;
+        if (!target.isEmpty()) {
+            const auto tm = kH3.match(block);
+            if (tm.hasMatch()) {
+                const QString cand = stripHtml(tm.captured(1)).toLower();
+                if (cand == target) return path;
+            }
+        }
+    }
+    if (!firstMatch.isEmpty()) return firstMatch;
+
+    const auto fallback = kHref.match(searchHtml);
+    return fallback.hasMatch() ? fallback.captured(1) : QString();
+}
+
+QString SubtitleFetcher::formatHttpWarning(const QString &provider, QNetworkReply *reply) {
+    if (!reply) return QString("%1: request failed").arg(provider);
+    const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if (status == 401 || status == 403) {
+        return QString("%1: HTTP %2 (check API key in Preferences F5)").arg(provider).arg(status);
+    }
+    if (status > 0) {
+        return QString("%1: HTTP %2").arg(provider).arg(status);
+    }
+    if (reply->error() == QNetworkReply::OperationCanceledError) {
+        return QString("%1: timeout").arg(provider);
+    }
+    return QString("%1: network error").arg(provider);
 }
 
 QString SubtitleFetcher::stripHtml(const QString &text) {
@@ -369,10 +455,22 @@ QList<SubtitleResult> SubtitleFetcher::scanLocalFolder(const QString &curFile) {
     return out;
 }
 
+void SubtitleFetcher::maybeTriggerWyzie(uint64_t runId, const QString &imdbId) {
+    if (runId != m_runId || !m_wyzieNeedsResolve || m_wyzieStarted) return;
+    if (imdbId.isEmpty() || m_wyzieApiKey.isEmpty()) return;
+    m_wyzieStarted = true;
+    startWyzieSearch(runId, imdbId, m_wyzieApiKey, m_lang);
+}
+
 void SubtitleFetcher::finishSearchIfDone(uint64_t runId) {
     if (runId != m_runId) return;
     if (m_pendingRequests <= 0) {
+        if (m_wyzieNeedsResolve && !m_wyzieStarted) {
+            m_warnings.append("Wyzie: could not resolve IMDb ID (try an ID like tt0133093)");
+        }
+        const auto warnings = m_warnings;
         const auto results = m_results;
+        if (!warnings.isEmpty()) emit searchWarnings(runId, warnings);
         emit searchFinished(runId, results);
     }
 }
@@ -386,56 +484,103 @@ uint64_t SubtitleFetcher::search(const QString &query,
     cancel();
     const uint64_t runId = m_runId;
     m_results.clear();
+    m_warnings.clear();
     m_pendingRequests = 0;
+
+    const QString cleanSubdlKey = subdlApiKey.trimmed();
+    const QString cleanWyzieKey = wyzieApiKey.trimmed();
+    m_wyzieApiKey = cleanWyzieKey;
+    m_lang = lang;
 
     QString q = query.trimmed();
     if (q.isEmpty() && !filePath.isEmpty()) {
         q = QFileInfo(filePath).completeBaseName();
     }
 
+    const QString directImdb = extractImdbId(q);
+    static const QRegularExpression kNumericId(R"(^\d{1,10}$)");
+    const bool hasDirectWyzieId = !directImdb.isEmpty() || kNumericId.match(q).hasMatch();
+
     if ((provider == "all" || provider == "local") && !filePath.isEmpty()) {
         m_results.append(scanLocalFolder(filePath));
     }
-    if (provider == "all" || provider == "subdl") {
-        startSubdlSearch(runId, q, subdlApiKey, lang);
+
+    const bool wantSubdl = (provider == "all" || provider == "subdl");
+    const bool wantWyzie = (provider == "all" || provider == "wyzie");
+    const bool wantYts = (provider == "all" || provider == "yts");
+    const bool wantShooter = (provider == "all" || provider == "shooter") && !filePath.isEmpty();
+
+    if (wantWyzie) {
+        if (cleanWyzieKey.isEmpty()) {
+            if (provider == "wyzie") {
+                m_warnings.append("Wyzie: API key not set (Preferences F5 → Subtitles)");
+            }
+        } else if (hasDirectWyzieId) {
+            m_wyzieStarted = true;
+            startWyzieSearch(runId, !directImdb.isEmpty() ? directImdb : q, cleanWyzieKey, lang);
+        } else {
+            m_wyzieNeedsResolve = true;
+            if (provider == "wyzie") {
+                // Wyzie requires an IMDb/TMDb ID; resolve it via SubDL (if configured) or YTS
+                if (!cleanSubdlKey.isEmpty()) {
+                    startSubdlSearch(runId, q, cleanSubdlKey, lang, /*resolveOnly=*/true);
+                } else {
+                    startYtsSearch(runId, q, lang, /*retryNoYear=*/false, /*resolveOnly=*/true);
+                }
+            }
+        }
     }
-    if (provider == "all" || provider == "wyzie") {
-        startWyzieSearch(runId, q, wyzieApiKey, lang);
+
+    if (wantSubdl) {
+        if (cleanSubdlKey.isEmpty()) {
+            if (provider == "subdl") {
+                m_warnings.append("SubDL: API key not set (Preferences F5 → Subtitles)");
+            }
+        } else {
+            startSubdlSearch(runId, q, cleanSubdlKey, lang);
+        }
     }
-    if (provider == "all" || provider == "yts") {
+
+    if (wantYts) {
         startYtsSearch(runId, q, lang, false);
     }
-    if ((provider == "all" || provider == "shooter") && !filePath.isEmpty()) {
+
+    if (wantShooter) {
         startShooterSearch(runId, filePath);
     }
 
     if (m_pendingRequests == 0) {
-        const auto results = m_results;
-        emit searchFinished(runId, results);
+        finishSearchIfDone(runId);
     }
     return runId;
 }
 
-void SubtitleFetcher::startSubdlSearch(uint64_t runId, const QString &query, const QString &apiKey, const QString &lang) {
-    const QString cleanQ = cleanTitle(query);
-    if (cleanQ.isEmpty()) return;
+void SubtitleFetcher::startSubdlSearch(uint64_t runId, const QString &query, const QString &apiKey, const QString &lang, bool resolveOnly, bool retryNoYear) {
+    const QString imdbId = extractImdbId(query);
+    QString year;
+    const QString cleaned = cleanTitle(query);
+    const QString baseTitle = retryNoYear ? cleaned : stripYear(cleaned, &year);
+    if (imdbId.isEmpty() && baseTitle.isEmpty()) return;
 
     QUrl url("https://api.subdl.com/api/v1/subtitles");
     QUrlQuery uq;
-    uq.addQueryItem("film_name", cleanQ);
-    if (lang != "all") uq.addQueryItem("languages", languageCode(lang));
+    uq.addQueryItem("api_key", apiKey.trimmed());
+    if (!imdbId.isEmpty()) {
+        uq.addQueryItem("imdb_id", imdbId);
+    } else {
+        uq.addQueryItem("film_name", baseTitle);
+        if (!year.isEmpty()) uq.addQueryItem("year", year);
+    }
+    uq.addQueryItem("subs_per_page", "30");
+    if (lang != "all") uq.addQueryItem("languages", languageCode(lang).toUpper());
     url.setQuery(uq);
 
     QNetworkRequest req = makeRequest(url, 8000);
-    if (!apiKey.isEmpty()) {
-        req.setRawHeader("X-API-Key", apiKey.toUtf8());
-        req.setRawHeader("Authorization", ("Bearer " + apiKey).toUtf8());
-    }
 
     ++m_pendingRequests;
     QNetworkReply *reply = m_nam.get(req);
     trackReply(reply);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, runId, cleanQ]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, runId, query, apiKey, lang, resolveOnly, retryNoYear, year, baseTitle]() {
         reply->deleteLater();
         if (runId != m_runId) return;
         --m_pendingRequests;
@@ -446,56 +591,69 @@ void SubtitleFetcher::startSubdlSearch(uint64_t runId, const QString &query, con
                 const QJsonDocument doc = QJsonDocument::fromJson(body);
                 const QJsonObject obj = doc.object();
                 if (obj.value("status").toBool()) {
+                    const QJsonArray resArr = obj.value("results").toArray();
+                    QString resolvedImdb;
+                    if (!resArr.isEmpty()) {
+                        resolvedImdb = resArr.first().toObject().value("imdb_id").toString();
+                    }
                     const QJsonArray subs = obj.value("subtitles").toArray();
-                    for (const QJsonValue &v : subs) {
-                        const QJsonObject sub = v.toObject();
-                        QString subUrl = sub.value("url").toString();
-                        if (!subUrl.isEmpty() && !subUrl.startsWith("http")) {
-                            subUrl = "https://dl.subdl.com" + subUrl;
+                    if (subs.isEmpty() && resolvedImdb.isEmpty() && !year.isEmpty() && !retryNoYear) {
+                        startSubdlSearch(runId, query, apiKey, lang, resolveOnly, /*retryNoYear=*/true);
+                        return;
+                    }
+                    if (!resolveOnly) {
+                        for (const QJsonValue &v : subs) {
+                            const QJsonObject sub = v.toObject();
+                            QString subUrl = sub.value("url").toString();
+                            if (!subUrl.isEmpty() && !subUrl.startsWith("http")) {
+                                subUrl = "https://dl.subdl.com" + subUrl;
+                            }
+                            SubtitleResult r;
+                            r.id = "subdl:" + subUrl;
+                            r.title = sub.value("release_name").toString(sub.value("name").toString(baseTitle));
+                            r.lang = sub.value("lang").toString(sub.value("language").toString("en"));
+                            r.provider = "SubDL";
+                            r.rating = sub.contains("rating") ? sub.value("rating").toVariant().toString() : "SubDL";
+                            r.uploader = sub.value("author").toString("SubDL");
+                            r.url = subUrl;
+                            r.format = "SRT / ZIP";
+                            m_results.append(r);
                         }
-                        SubtitleResult r;
-                        r.id = "subdl:" + subUrl;
-                        r.title = sub.value("release_name").toString(sub.value("name").toString(cleanQ));
-                        r.lang = sub.value("lang").toString(sub.value("language").toString("en"));
-                        r.provider = "SubDL";
-                        r.rating = sub.contains("rating") ? sub.value("rating").toVariant().toString() : "SubDL";
-                        r.uploader = sub.value("author").toString("SubDL");
-                        r.url = subUrl;
-                        r.format = "SRT / ZIP";
-                        m_results.append(r);
+                    }
+                    if (!resolvedImdb.isEmpty()) {
+                        maybeTriggerWyzie(runId, resolvedImdb);
+                    }
+                } else if (!resolveOnly) {
+                    const QString errMsg = obj.value("message").toString(obj.value("error").toString());
+                    if (!errMsg.isEmpty()) {
+                        m_warnings.append(QString("SubDL: %1").arg(errMsg));
                     }
                 }
             }
+        } else if (!resolveOnly) {
+            m_warnings.append(formatHttpWarning("SubDL", reply));
         }
         finishSearchIfDone(runId);
     });
 }
 
-void SubtitleFetcher::startWyzieSearch(uint64_t runId, const QString &query, const QString &apiKey, const QString &lang) {
-    const QString cleanQ = cleanTitle(query);
-    if (cleanQ.isEmpty()) return;
-
-    static const QRegularExpression kImdb(R"((tt\d{7,8}))");
-    const auto m = kImdb.match(query);
-    const QString targetId = m.hasMatch() ? m.captured(1) : cleanQ;
+void SubtitleFetcher::startWyzieSearch(uint64_t runId, const QString &idOrQuery, const QString &apiKey, const QString &lang) {
+    const QString targetId = idOrQuery.trimmed();
+    if (targetId.isEmpty()) return;
 
     QUrl url("https://sub.wyzie.io/search");
     QUrlQuery uq;
     uq.addQueryItem("id", targetId);
-    if (!apiKey.isEmpty()) uq.addQueryItem("key", apiKey);
+    if (!apiKey.isEmpty()) uq.addQueryItem("key", apiKey.trimmed());
     if (lang != "all") uq.addQueryItem("language", languageCode(lang));
     url.setQuery(uq);
 
     QNetworkRequest req = makeRequest(url, 8000);
-    if (!apiKey.isEmpty()) {
-        req.setRawHeader("X-API-Key", apiKey.toUtf8());
-        req.setRawHeader("Authorization", ("Bearer " + apiKey).toUtf8());
-    }
 
     ++m_pendingRequests;
     QNetworkReply *reply = m_nam.get(req);
     trackReply(reply);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, runId, cleanQ]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, runId, targetId]() {
         reply->deleteLater();
         if (runId != m_runId) return;
         --m_pendingRequests;
@@ -509,32 +667,62 @@ void SubtitleFetcher::startWyzieSearch(uint64_t runId, const QString &query, con
                     const QJsonObject item = v.toObject();
                     const QString dlUrl = item.value("url").toString(
                         item.value("link").toString(item.value("download").toString()));
+                    if (dlUrl.isEmpty()) continue;
+                    QString title = item.value("fileName").toString();
+                    if (title.isEmpty()) {
+                        const QString media = item.value("media").toString();
+                        const QString rel = item.value("release").toString();
+                        title = (!media.isEmpty() && !rel.isEmpty()) ? QString("%1 - %2").arg(media, rel)
+                                                                     : (rel.isEmpty() ? item.value("name").toString(item.value("display").toString(targetId)) : rel);
+                    }
+                    QString rating = "Wyzie";
+                    if (item.contains("downloadCount") && item.value("downloadCount").toInt() > 0) {
+                        rating = QString("%1 dl").arg(item.value("downloadCount").toInt());
+                    } else if (item.contains("rating")) {
+                        rating = item.value("rating").toVariant().toString();
+                    }
                     SubtitleResult r;
                     r.id = "wyzie:" + dlUrl;
-                    r.title = item.value("name").toString(item.value("display").toString(item.value("release").toString(cleanQ)));
-                    r.lang = item.value("language").toString(item.value("lang").toString("en"));
+                    r.title = title;
+                    r.lang = item.value("display").toString(item.value("language").toString(item.value("lang").toString("en")));
                     r.provider = "Wyzie Subs";
-                    r.rating = item.contains("rating") ? item.value("rating").toVariant().toString() : "Wyzie";
-                    r.uploader = item.value("author").toString("Wyzie");
+                    r.rating = rating;
+                    r.uploader = item.value("source").toString(item.value("author").toString("Wyzie"));
                     r.url = dlUrl;
                     r.format = item.value("format").toString("SRT").toUpper();
                     m_results.append(r);
                 }
             }
+        } else {
+            m_warnings.append(formatHttpWarning("Wyzie", reply));
         }
         finishSearchIfDone(runId);
     });
 }
 
-void SubtitleFetcher::startYtsSearch(uint64_t runId, const QString &query, const QString &lang, bool retryCleaned) {
-    if (query.trimmed().isEmpty()) return;
-    const QString encoded = QString::fromUtf8(QUrl::toPercentEncoding(query));
+void SubtitleFetcher::startYtsSearch(uint64_t runId, const QString &query, const QString &lang, bool retryNoYear, bool resolveOnly) {
+    const QString directImdb = extractImdbId(query);
+    if (!directImdb.isEmpty()) {
+        if (resolveOnly) {
+            maybeTriggerWyzie(runId, directImdb);
+            finishSearchIfDone(runId);
+        } else {
+            startYtsMovieFetch(runId, "/movie-imdb/" + directImdb, lang);
+        }
+        return;
+    }
+
+    const QString cleaned = cleanTitle(query);
+    const QString effectiveQuery = retryNoYear ? stripYear(cleaned) : cleaned;
+    if (effectiveQuery.isEmpty()) return;
+
+    const QString encoded = QString::fromUtf8(QUrl::toPercentEncoding(effectiveQuery));
     const QUrl url("https://yts-subs.com/search/" + encoded);
 
     ++m_pendingRequests;
     QNetworkReply *reply = m_nam.get(makeRequest(url, 8000));
     trackReply(reply);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, runId, query, lang, retryCleaned]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, runId, query, cleaned, effectiveQuery, lang, retryNoYear, resolveOnly]() {
         reply->deleteLater();
         if (runId != m_runId) return;
         --m_pendingRequests;
@@ -542,24 +730,28 @@ void SubtitleFetcher::startYtsSearch(uint64_t runId, const QString &query, const
             bool overflow = false;
             const QString html = QString::fromUtf8(readReplyBounded(reply, kMaxHtmlBytes, &overflow));
             if (!overflow) {
-                static const QRegularExpression kMovie(R"(href=[\"'](/movie-imdb/tt\d+)[\"'])");
-                const auto m = kMovie.match(html);
-                if (m.hasMatch()) {
-                    startYtsMovieFetch(runId, m.captured(1), lang);
+                const QString moviePath = pickBestYtsMoviePath(html, effectiveQuery);
+                if (!moviePath.isEmpty()) {
+                    const QString imdbId = extractImdbId(moviePath);
+                    if (!imdbId.isEmpty()) {
+                        maybeTriggerWyzie(runId, imdbId);
+                    }
+                    if (!resolveOnly) {
+                        startYtsMovieFetch(runId, moviePath, lang);
+                    }
+                    finishSearchIfDone(runId);
                     return;
                 }
-                if (!retryCleaned) {
-                    QString cleaned = query;
-                    static const QRegularExpression kBr(R"([\(\[\{].*?[\)\]\}])");
-                    static const QRegularExpression kYear(R"(\b(19|20)\d{2}\b)");
-                    cleaned.remove(kBr).remove(kYear);
-                    cleaned = cleaned.trimmed();
-                    if (!cleaned.isEmpty() && cleaned != query) {
-                        startYtsSearch(runId, cleaned, lang, true);
+                if (!retryNoYear) {
+                    const QString noYear = stripYear(cleaned);
+                    if (!noYear.isEmpty() && noYear != effectiveQuery) {
+                        startYtsSearch(runId, noYear, lang, /*retryNoYear=*/true, resolveOnly);
                         return;
                     }
                 }
             }
+        } else if (!resolveOnly) {
+            m_warnings.append(formatHttpWarning("YTS", reply));
         }
         finishSearchIfDone(runId);
     });

@@ -1,3 +1,12 @@
+pet-player (1.0.1-1) unstable; urgency=medium
+
+  * Fix SubDL API authentication (pass api_key as query parameter).
+  * Fix Wyzie subtitle search for movie titles (auto-resolve IMDb ID via SubDL/YTS).
+  * Clean release-style filenames for YTS searches and prefer exact title matches.
+  * Surface provider warnings in OpenSubtitlesDialog and trigger search on Enter.
+
+ -- alemran0 <alemran0@users.noreply.github.com>  Fri, 01 Jan 2027 23:25:00 +0600
+
 pet-player (1.0.0-1) unstable; urgency=medium
 
   * Initial public open-source release of Pet Player for Linux.

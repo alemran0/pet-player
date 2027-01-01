@@ -31,7 +31,7 @@ int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
     app.setApplicationName("Pet Player");
     app.setOrganizationName("PetPlayerLinux");
-    app.setApplicationVersion("1.0.0");
+    app.setApplicationVersion("1.0.1");
     app.setDesktopFileName("io.github.alemran0.PetPlayer");
 
     // One-time migration from legacy pre-rename settings/playlists if Pet Player config doesn't exist yet

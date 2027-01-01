@@ -1,6 +1,6 @@
 name: pet-player
 base: core24
-version: '1.0.0'
+version: '1.0.1'
 summary: Native Linux media player built with C++20, Qt 6, and libmpv
 description: |
   Pet Player is a fast, lightweight, custom-chromed Linux media player powered

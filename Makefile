@@ -56,7 +56,7 @@ package: all
 	cp packaging/debian/postinst $(BUILD_DIR)/deb_root/DEBIAN/postinst
 	cp packaging/debian/postrm $(BUILD_DIR)/deb_root/DEBIAN/postrm
 	chmod 755 $(BUILD_DIR)/deb_root/DEBIAN/postinst $(BUILD_DIR)/deb_root/DEBIAN/postrm
-	dpkg-deb --root-owner-group --build $(BUILD_DIR)/deb_root pet-player_1.0.0_amd64.deb
+	dpkg-deb --root-owner-group --build $(BUILD_DIR)/deb_root pet-player_1.0.1_amd64.deb
 
 clean:
 	rm -rf $(BUILD_DIR) bin

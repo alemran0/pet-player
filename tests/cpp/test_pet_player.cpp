@@ -210,6 +210,8 @@ int main(int argc, char *argv[]) {
     {
         if (!SubtitleFetcher::isAllowedUrl("https://api.subdl.com/api/v1/subtitles") ||
             !SubtitleFetcher::isAllowedUrl("https://dl.subdl.com/a.zip") ||
+            !SubtitleFetcher::isAllowedUrl("https://sub.wyzie.io/search") ||
+            !SubtitleFetcher::isAllowedUrl("https://sub.wyzie.ru/search") ||
             !SubtitleFetcher::isAllowedUrl("https://yts-subs.com/movie-imdb/tt0111161") ||
             SubtitleFetcher::isAllowedUrl("https://evil.example/sub.zip") ||
             SubtitleFetcher::isAllowedUrl("https://subdl.com.evil.example/a.zip") ||
@@ -217,10 +219,29 @@ int main(int argc, char *argv[]) {
             std::fprintf(stderr, "FAIL: SubtitleFetcher::isAllowedUrl mismatch\n");
             return 12;
         }
-        if (SubtitleFetcher::cleanTitle("Movie.Title.2024.1080p.BluRay.x264") != "Movie Title 2024") {
+        if (SubtitleFetcher::cleanTitle("Movie.Title.2024.1080p.BluRay.x264") != "Movie Title 2024" ||
+            SubtitleFetcher::cleanTitle("Title - 2160p HDR10") != "Title") {
             std::fprintf(stderr, "FAIL: cleanTitle mismatch: %s\n",
                          SubtitleFetcher::cleanTitle("Movie.Title.2024.1080p.BluRay.x264").toUtf8().constData());
             return 13;
+        }
+        QString yr;
+        if (SubtitleFetcher::stripYear("The Matrix 1999", &yr) != "The Matrix" || yr != "1999" ||
+            SubtitleFetcher::stripYear("1917", &yr) != "1917" || !yr.isEmpty()) {
+            std::fprintf(stderr, "FAIL: stripYear mismatch\n");
+            return 21;
+        }
+        if (SubtitleFetcher::extractImdbId("Movie (tt0133093) 1080p") != "tt0133093" ||
+            !SubtitleFetcher::extractImdbId("NoIdHere").isEmpty()) {
+            std::fprintf(stderr, "FAIL: extractImdbId mismatch\n");
+            return 22;
+        }
+        const QString fakeYtsHtml =
+            "<div class=\"media-body\"><a href=\"/movie-imdb/tt10838180\"><h3>The Matrix Resurrections</h3></a></div>"
+            "<div class=\"media-body\"><a href=\"/movie-imdb/tt0133093\"><h3>The Matrix</h3></a></div>";
+        if (SubtitleFetcher::pickBestYtsMoviePath(fakeYtsHtml, "The Matrix 1999") != "/movie-imdb/tt0133093") {
+            std::fprintf(stderr, "FAIL: pickBestYtsMoviePath mismatch\n");
+            return 23;
         }
         if (SubtitleFetcher::detectSubtitleExtension("[Script Info]\nTitle: Test") != ".ass" ||
             SubtitleFetcher::detectSubtitleExtension("WEBVTT\n\n00:00:00.000 --> 00:00:01.000") != ".vtt" ||

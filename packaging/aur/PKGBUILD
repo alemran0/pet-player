@@ -1,6 +1,6 @@
 # Maintainer: alemran0 <alemran0@users.noreply.github.com>
 pkgname=pet-player
-pkgver=1.0.0
+pkgver=1.0.1
 pkgrel=1
 pkgdesc="Native Linux media player built with C++20, Qt 6, and libmpv"
 arch=('x86_64' 'aarch64')

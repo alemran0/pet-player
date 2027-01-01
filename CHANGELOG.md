@@ -2,6 +2,14 @@
 
 All notable changes to **Pet Player** will be documented in this file.
 
+## [1.0.1] - 2027-01-01
+
+### Fixed
+- **SubDL search (`HTTP 403`):** Passed `api_key` as a query parameter (required by SubDL's API), added `imdb_id`, `year` (with no-year retry), and `subs_per_page=30`.
+- **Wyzie search (`HTTP 400 Invalid id`):** Automatically resolved IMDb IDs via SubDL or YTS when searching by movie title (Wyzie requires an IMDb/TMDb ID), read `fileName`/`media`/`release`/`downloadCount` fields, and allowlisted `sub.wyzie.ru`.
+- **YTS search (`0 results` on release-style filenames):** Cleaned dots, brackets, and release tags before searching, retried without trailing year on zero hits, handled direct IMDb IDs (`tt...`), and preferred exact title matches over sequels.
+- **Subtitle dialog UX:** Surfaced concise provider warnings (e.g., missing/invalid API key, network errors) in `OpenSubtitlesDialog` without exposing API keys or URLs, and connected Enter in the query box to Search.
+
 ## [1.0.0] - 2026-12-25
 
 ### Added

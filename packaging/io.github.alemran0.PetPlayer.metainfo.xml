@@ -52,6 +52,17 @@
   </recommends>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.1" date="2027-01-01">
+      <description>
+        <p>Subtitle search reliability fixes across SubDL, Wyzie, and YTS.</p>
+        <ul>
+          <li>Fixed SubDL authentication by passing api_key as a query parameter</li>
+          <li>Auto-resolved IMDb IDs for Wyzie when searching by movie title</li>
+          <li>Cleaned release-style filenames for YTS search and preferred exact title matches</li>
+          <li>Surfaced provider warnings and added Enter-to-search in Online Subtitles</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-12-25">
       <description>
         <p>Initial public release of Pet Player for Linux.</p>

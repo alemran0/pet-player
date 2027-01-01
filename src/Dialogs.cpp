@@ -718,7 +718,12 @@ OpenSubtitlesDialog::OpenSubtitlesDialog(MpvController *mpv, QWidget *parent)
     layout->addLayout(bottomLayout);
 
     m_fetcher = new SubtitleFetcher(this);
-    connect(m_fetcher, &SubtitleFetcher::searchFinished, this, [this](uint64_t runId, const QList<SubtitleResult> &results) {
+    auto lastWarnings = std::make_shared<QStringList>();
+    connect(m_fetcher, &SubtitleFetcher::searchWarnings, this, [this, lastWarnings](uint64_t runId, const QStringList &warnings) {
+        if (runId != m_searchRunId) return;
+        *lastWarnings = warnings;
+    });
+    connect(m_fetcher, &SubtitleFetcher::searchFinished, this, [this, lastWarnings](uint64_t runId, const QList<SubtitleResult> &results) {
         if (runId != m_searchRunId) return;
         m_progress->setVisible(false);
         m_btnSearch->setEnabled(true);
@@ -736,7 +741,12 @@ OpenSubtitlesDialog::OpenSubtitlesDialog(MpvController *mpv, QWidget *parent)
             m_table->setItem(r, 3, new QTableWidgetItem(res.rating));
             m_table->setItem(r, 4, new QTableWidgetItem(res.format));
         }
-        m_statusLabel->setText(QString("Search complete. %1 subtitle(s) found.").arg(results.size()));
+        QString status = QString("Search complete. %1 subtitle(s) found.").arg(results.size());
+        if (!lastWarnings->isEmpty()) {
+            status += " (" + lastWarnings->join(" | ") + ")";
+        }
+        lastWarnings->clear();
+        m_statusLabel->setText(status);
     });
 
     connect(m_fetcher, &SubtitleFetcher::downloadFinished, this, [this](uint64_t runId, bool success, const QString &path, const QString &error) {
@@ -758,6 +768,7 @@ OpenSubtitlesDialog::OpenSubtitlesDialog(MpvController *mpv, QWidget *parent)
         QMessageBox::warning(this, "Download Failed", msg);
     });
 
+    connect(m_queryEdit, &QLineEdit::returnPressed, this, &OpenSubtitlesDialog::onSearch);
     connect(m_btnSearch, &QPushButton::clicked, this, &OpenSubtitlesDialog::onSearch);
     connect(m_btnCancel, &QPushButton::clicked, this, [this]() {
         if (m_fetcher) m_fetcher->cancel();
